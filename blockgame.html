@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2D Dodge Game</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #111;
+      color: white;
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    h1 {
+      color: #00ffcc;
+      margin-bottom: 10px;
+    }
+
+    #game {
+      position: relative;
+      width: 800px;
+      max-width: 95vw;
+      height: 500px;
+      max-height: 70vh;
+      background: linear-gradient(#182848, #0f2027);
+      border: 3px solid #00ffcc;
+      overflow: hidden;
+      box-shadow: 0 0 25px #00ffcc55;
+    }
+
+    #player {
+      position: absolute;
+      width: 50px;
+      height: 50px;
+      background: #00ffcc;
+      border-radius: 10px;
+      bottom: 20px;
+      left: 375px;
+      box-shadow: 0 0 15px #00ffcc;
+    }
+
+    .enemy {
+      position: absolute;
+      width: 40px;
+      height: 40px;
+      background: #ff3366;
+      border-radius: 8px;
+      box-shadow: 0 0 12px #ff3366;
+    }
+
+    #score {
+      font-size: 22px;
+      margin: 10px;
+    }
+
+    #gameOver {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    #gameOver h2 {
+      font-size: 45px;
+      color: #ff3366;
+      margin: 10px;
+    }
+
+    button {
+      padding: 12px 25px;
+      border: none;
+      border-radius: 8px;
+      background: #00ffcc;
+      color: #111;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: white;
+    }
+
+    #instructions {
+      margin-top: 12px;
+      color: #aaa;
+    }
+
+    @media (max-width: 600px) {
+      #game {
+        height: 400px;
+      }
+
+      #player {
+        width: 40px;
+        height: 40px;
+      }
+
+      .enemy {
+        width: 35px;
+        height: 35px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>🚀 Dodge the Blocks</h1>
+
+  <div id="score">Score: 0</div>
+
+  <div id="game">
+    <div id="player"></div>
+
+    <div id="gameOver">
+      <h2>GAME OVER</h2>
+      <p id="finalScore">Score: 0</p>
+      <button onclick="restartGame()">Play Again</button>
+    </div>
+  </div>
+
+  <div id="instructions">
+    Use ← → or A/D to move
+  </div>
+
+  <script>
+    const game = document.getElementById("game");
+    const player = document.getElementById("player");
+    const scoreText = document.getElementById("score");
+    const gameOverScreen = document.getElementById("gameOver");
+    const finalScore = document.getElementById("finalScore");
+
+    let playerX = 375;
+    let playerSpeed = 7;
+
+    let enemies = [];
+    let score = 0;
+
+    let gameRunning = true;
+    let keys = {};
+
+    let enemySpeed = 3;
+    let spawnTimer = 0;
+
+    // Keyboard controls
+    document.addEventListener("keydown", function(event) {
+      keys[event.key.toLowerCase()] = true;
+    });
+
+    document.addEventListener("keyup", function(event) {
+      keys[event.key.toLowerCase()] = false;
+    });
+
+    function movePlayer() {
+      if (keys["arrowleft"] || keys["a"]) {
+        playerX -= playerSpeed;
+      }
+
+      if (keys["arrowright"] || keys["d"]) {
+        playerX += playerSpeed;
+      }
+
+      // Keep player inside game
+      const maxX = game.clientWidth - player.offsetWidth;
+
+      if (playerX < 0) {
+        playerX = 0;
+      }
+
+      if (playerX > maxX) {
+        playerX = maxX;
+      }
+
+      player.style.left = playerX + "px";
+    }
+
+    function spawnEnemy() {
+      const enemy = document.createElement("div");
+
+      enemy.classList.add("enemy");
+
+      const maxX = game.clientWidth - 40;
+
+      enemy.style.left = Math.random() * maxX + "px";
+      enemy.style.top = "-50px";
+
+      game.appendChild(enemy);
+
+      enemies.push({
+        element: enemy,
+        x: parseFloat(enemy.style.left),
+        y: -50
+      });
+    }
+
+    function collision(playerRect, enemyRect) {
+      return (
+        playerRect.left < enemyRect.right &&
+        playerRect.right > enemyRect.left &&
+        playerRect.top < enemyRect.bottom &&
+        playerRect.bottom > enemyRect.top
+      );
+    }
+
+    function updateEnemies() {
+      for (let i = enemies.length - 1; i >= 0; i--) {
+
+        const enemy = enemies[i];
+
+        enemy.y += enemySpeed;
+        enemy.element.style.top = enemy.y + "px";
+
+        const playerRect = player.getBoundingClientRect();
+        const enemyRect = enemy.element.getBoundingClientRect();
+
+        // Collision
+        if (collision(playerRect, enemyRect)) {
+          endGame();
+          return;
+        }
+
+        // Enemy passed the player
+        if (enemy.y > game.clientHeight) {
+          enemy.element.remove();
+          enemies.splice(i, 1);
+
+          score++;
+
+          scoreText.textContent = "Score: " + score;
+
+          // Increase difficulty
+          if (score % 10 === 0) {
+            enemySpeed += 0.5;
+          }
+        }
+      }
+    }
+
+    function gameLoop() {
+      if (!gameRunning) {
+        return;
+      }
+
+      movePlayer();
+
+      spawnTimer++;
+
+      // Spawn enemies
+      if (spawnTimer > 35) {
+        spawnEnemy();
+        spawnTimer = 0;
+      }
+
+      updateEnemies();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    function endGame() {
+      gameRunning = false;
+
+      finalScore.textContent = "Final Score: " + score;
+      gameOverScreen.style.display = "flex";
+    }
+
+    function restartGame() {
+
+      // Remove existing enemies
+      enemies.forEach(enemy => {
+        enemy.element.remove();
+      });
+
+      enemies = [];
+
+      score = 0;
+      enemySpeed = 3;
+      spawnTimer = 0;
+
+      playerX = game.clientWidth / 2 - player.offsetWidth / 2;
+
+      player.style.left = playerX + "px";
+
+      scoreText.textContent = "Score: 0";
+
+      gameOverScreen.style.display = "none";
+
+      gameRunning = true;
+
+      gameLoop();
+    }
+
+    // Start game
+    gameLoop();
+  </script>
+
+</body>
+</html>
